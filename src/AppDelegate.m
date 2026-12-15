@@ -3,6 +3,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 
 static NSString *const kHideMenuBarIconKey = @"HideMenuBarIcon";
+static NSString *const kShowMenuBarIconNotification = @"local.sensorlock.showMenuBarIcon";
 
 @interface AppDelegate ()
 @property (nonatomic, strong) NSStatusItem *statusItem;
@@ -17,6 +18,23 @@ static NSString *const kHideMenuBarIconKey = @"HideMenuBarIcon";
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
 
+    // Enforce single instance: if another copy is already running, ask it to show its icon and exit.
+    NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+    if (bundleID.length > 0) {
+        pid_t myPid = getpid();
+        for (NSRunningApplication *app in [NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID]) {
+            if (app.processIdentifier != myPid) {
+                [[NSDistributedNotificationCenter defaultCenter]
+                    postNotificationName:kShowMenuBarIconNotification
+                                  object:nil
+                                userInfo:nil
+                      deliverImmediately:YES];
+                [NSApp terminate:nil];
+                return;
+            }
+        }
+    }
+
     self.sensorManager = [[SensorManager alloc] init];
     [self.sensorManager lockSensors];
 
@@ -30,6 +48,12 @@ static NSString *const kHideMenuBarIconKey = @"HideMenuBarIcon";
 
     [self updateStatusIcon];
 
+    [[NSDistributedNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(handleShowIconNotification:)
+               name:kShowMenuBarIconNotification
+             object:nil];
+
     [[[NSWorkspace sharedWorkspace] notificationCenter]
         addObserver:self
            selector:@selector(handleSystemWake:)
@@ -37,18 +61,24 @@ static NSString *const kHideMenuBarIconKey = @"HideMenuBarIcon";
              object:nil];
 }
 
+- (void)showMenuBarIcon {
+    [[NSUserDefaults standardUserDefaults] setBool:NO forKey:kHideMenuBarIconKey];
+    self.statusItem.visible = YES;
+    [self updateStatusIcon];
+}
+
+- (void)handleShowIconNotification:(NSNotification *)notification {
+    (void)notification;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self showMenuBarIcon];
+    });
+}
+
 // Re-opening SensorLock.app from Spotlight or Finder brings back a hidden menu bar icon.
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     (void)sender;
     (void)flag;
-    if (!self.statusItem.visible) {
-        [[NSUserDefaults standardUserDefaults] setBool:NO forKey:kHideMenuBarIconKey];
-        self.statusItem.visible = YES;
-        [self updateStatusIcon];
-    }
-    if (self.statusItem.button) {
-        [self.statusItem.button performClick:nil];
-    }
+    [self showMenuBarIcon];
     return YES;
 }
 

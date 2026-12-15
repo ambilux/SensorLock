@@ -10,6 +10,20 @@ No root privileges, no kernel extensions, no Input Monitoring permission, and no
 
 ---
 
+## Install & Build
+
+Requires an Apple Silicon MacBook running macOS 13+ and Xcode Command Line Tools (`xcode-select --install`).
+
+```sh
+git clone https://github.com/ambilux/SensorLock.git
+cd SensorLock
+make
+```
+
+This builds `build/SensorLock.app`. Drag it into `/Applications`, open it, and optionally enable **Start at Login** from the menu bar icon.
+
+---
+
 ## The Problem
 
 Apple Silicon MacBooks include an internal accelerometer and gyroscope accessible through an undocumented IOKit HID interface (`AppleSPUHIDDevice`) at ~800 Hz.
@@ -69,20 +83,6 @@ SensorLock is a practical user-space mitigation until Apple adds native TCC priv
 - **Startup order:** If a malicious process already opened the sensors *before* SensorLock started, SensorLock will report the sensor as **In use by another app** and display the active reader so you can inspect or quit it. Enabling **Start at Login** is recommended.
 - **Root malware:** A process running with root privileges can terminate any user-space app, including SensorLock.
 - **Hardware support:** Designed for Apple Silicon MacBooks running macOS 13 or later.
-
----
-
-## Build from Source
-
-Requires macOS 13+ and Xcode Command Line Tools (`xcode-select --install`).
-
-```sh
-git clone https://github.com/ambilux/SensorLock.git
-cd SensorLock
-make
-```
-
-The built app bundle is created at `build/SensorLock.app`. Drag it into `/Applications` before enabling **Start at Login**.
 
 ---
 
